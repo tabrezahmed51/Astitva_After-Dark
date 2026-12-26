@@ -1,46 +1,12 @@
 import './index.css'
 import { inject } from '@vercel/analytics'
 import { Astitva } from './astitva'
+import { API_ORIGIN_KEY, FRAME_MAP, LOCAL_MODE_SENTINEL, STYLE_MAP, buildPrompt, normalizeSeed, resolveApiOrigin, validateApiOrigin } from './adapter'
 
 // Initialize Vercel Web Analytics
 inject()
 
-const API_ORIGIN_KEY = 'astitva-api-origin'
-const FRAME_MAP: Record<string, string> = { Portrait: '4:5', Square: '1:1', Landscape: '16:9', 'Square HD': '1:1' }
-const STYLE_MAP: Record<string, string> = {
-  'True Skin — Photoreal': 'Photographic',
-  'Casual Photo': 'Photographic',
-  'Professional Photo': 'Photographic',
-  '1920s–1990s Photo': 'Photographic',
-  'Painted Anime': 'Illustration',
-  'Anime (Drawn, Screencap, Cute, Soft)': 'Illustration',
-  'Studio Ghibli': 'Illustration',
-  'Vintage/Franco-Belgian/Tintin Comic': 'Illustration',
-  'Pixel Art': 'Illustration',
-  'Manga': 'Monochrome',
-  'Pencil': 'Monochrome',
-  'Tattoo Design': 'Monochrome',
-  'Icons': 'Illustration',
-  'Maps': 'Illustration',
-  'Crayon': 'Illustration',
-  'Cartoon': 'Illustration',
-  'Claymation': 'Illustration',
-  '3D/2D Disney Character': 'Illustration',
-  'Digital Painting': 'Fine art',
-  'Oil Painting (Realism, Old, 70s Pulp)': 'Fine art',
-  'Watercolor': 'Fine art',
-  'Traditional Japanese': 'Fine art',
-  'Nihonga': 'Fine art',
-  'Concept Art': 'Fantasy',
-  'Fantasy Painting/Landscape/Portrait': 'Fantasy',
-  'MTG Card': 'Fantasy',
-  'Cinematic': 'Cinematic',
-  'No style': 'Cinematic',
-}
-const getApiOrigin = () => {
-  const raw = (localStorage.getItem(API_ORIGIN_KEY) || import.meta.env.VITE_API_ORIGIN || '').trim()
-  return raw ? raw.replace(/\/+$/, '').replace(/\/api$/, '') : ''
-}
+const getApiOrigin = () => resolveApiOrigin(localStorage.getItem(API_ORIGIN_KEY), import.meta.env.VITE_API_ORIGIN)
 const getClient = () => {
   const origin = getApiOrigin()
   return origin ? new Astitva(origin) : null
@@ -54,7 +20,7 @@ const recipes: Recipe[] = [
   { title:'Salt and silence', category:'Landscape', orientation:'Landscape', style:'True Skin — Photoreal', prompt:'A weathered coastal watchtower on a salt-white cliff, sea haze swallowing the horizon, late afternoon silver light, minimalist editorial photography, vast negative space.' },
   { title:'Neon signal', category:'Cinematic', orientation:'Landscape', style:'Cinematic', prompt:'A solitary radio tower on a desert ridge blinking electric pink against a deep cobalt night, distant storm clouds, analog 35mm grain, wide cinematic composition.' },
   { title:'Velvet fig', category:'Still life', orientation:'Square', style:'Professional Photo', prompt:'A split black fig and tarnished silver spoon on plum velvet, dramatic side light, rich tactile shadows, still life for an independent perfume house.' },
-  { title:'The last greenhouse', category:'Botanical', orientation:'Portrait', style:'Fantasy Painting', prompt:'A hidden garden beneath a glass dome, bioluminescent fern fronds and pale roses, soft midnight blue atmosphere, luminous painterly detail.' },
+  { title:'The last greenhouse', category:'Botanical', orientation:'Portrait', style:'Fantasy Painting/Landscape/Portrait', prompt:'A hidden garden beneath a glass dome, bioluminescent fern fronds and pale roses, soft midnight blue atmosphere, luminous painterly detail.' },
   { title:'Soft armor', category:'Portrait', orientation:'Portrait', style:'True Skin — Photoreal', prompt:'Intimate portrait of a woman with close-cropped hair in a sculptural satin collar, soft window light, natural skin texture, quiet confidence, editorial 85mm.' },
   { title:'Cloud atlas no. 4', category:'Landscape', orientation:'Landscape', style:'Watercolor', prompt:'Layered mauve storm clouds over a still lake at dusk, a tiny wooden boat at the edge of frame, delicate watercolor washes and paper grain.' },
   { title:'Tender machine', category:'Illustration', orientation:'Square', style:'Digital Painting', prompt:'A small handmade robot tending a potted wildflower on a moonlit windowsill, gentle retro-futurist illustration, muted lilac and peach palette.' },
@@ -85,7 +51,7 @@ promptFrom.innerHTML = `
 <header class="topbar"><a class="brand" href="#top" aria-label="Astitva home"><span class="monogram">A</span><span class="brand-copy"><b>ASTITVA</b><small>IMAGE STUDIO</small></span></a><nav class="nav-links"><a href="#create">Create</a><a href="#recipes">Recipes</a><button data-panel="workbench">Workbench</button><button data-panel="tools">Tools</button><button data-panel="sentinel">Sentinel</button><button data-panel="saved">Saved images <span class="saved-count">0</span></button></nav><button class="theme-toggle" aria-label="Switch to day theme" title="Switch theme"><span class="theme-icon">☼</span><span class="theme-label">NIGHT</span></button><button class="menu-toggle" aria-label="Open navigation">☰</button></header>
 <main id="top"><section class="hero wrap"><div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span> THE AFTER DARK COLLECTION · VOL. 02</div><h1>After dark<span>.</span></h1><p>Build a scene, direct the light, and make it yours.</p><a class="hero-link" href="#create">Enter the studio <span>↓</span></a></div><div class="hero-aside"><span class="side-mark">A—02</span><div class="orbit"><i></i><i></i><i></i><b>A</b></div><p>Light is a language.<br>Find your own.</p></div><div class="hero-index">01 — 03 &nbsp; / &nbsp; IMAGE MAKING, REIMAGINED</div></section>
 <section id="create" class="section wrap"><div class="section-heading"><div><span class="section-no">01 / CREATE</span><h2>Set the scene<span>.</span></h2><p>Start with a feeling. We’ll take it from there.</p></div><button class="text-action" id="copy-preset">Copy preset link <span>↗</span></button></div>
-<div class="create-layout"><div class="create-main panel"><div class="field-head"><label for="scene">Scene description</label><span class="micro" id="counter">0 WORDS · 0 CHARACTERS</span></div><textarea id="scene" class="scene-input" placeholder="Describe the subject, lighting, lens and atmosphere…"></textarea><div class="field-head exclude-head"><label for="exclude">Exclude from image <span class="optional">OPTIONAL</span></label></div><textarea id="exclude" class="exclude-input" placeholder="Optional: list details to leave out…"></textarea><div class="toolbar"><span class="micro tool-label">PROMPT TOOLS</span><button data-tool="dice">↻ <span>Dice</span></button><button data-tool="brain">✳ <span>Brainstorms</span></button><button data-tool="scratch">▤ <span>Scratch pad</span></button><button data-tool="prompt">⌘ <span>Prompt tools</span></button><span class="toolbar-spacer"></span><button data-tool="undo" aria-label="Undo">↶</button><button data-tool="redo" aria-label="Redo">↷</button></div><div class="select-grid"><div class="form-field"><label for="style">Image style</label><select id="style">${styles.map(s=>`<option>${esc(s)}</option>`).join('')}</select></div><div class="form-field"><label for="frame">Frame</label><select id="frame"><option>Portrait</option><option>Square</option><option>Landscape</option><option>Square HD</option></select></div><div class="form-field"><label for="batch">Batch size</label><select id="batch"><option>1</option><option>2</option><option>3</option><option>4</option></select></div></div><details class="advanced"><summary><span>Advanced render settings</span><span class="plus">＋</span></summary><div class="advanced-grid"><div class="form-field"><label for="seed">Seed <span class="optional">-1 = RANDOM</span></label><div class="inline-input"><input id="seed" type="number" value="-1"><button id="new-seed">New seed</button></div></div><div class="form-field guidance"><label for="guidance">Prompt guidance <span id="guidance-value">7.5</span></label><input id="guidance" type="range" min="1" max="15" step="0.5" value="7.5"></div><label class="check-row"><input id="remove-bg" type="checkbox"><span class="check-ui"></span> Remove background</label><div class="advanced-actions"><button id="random-mode" class="subtle-button">Random mode <span>◉</span></button><button id="reset-settings" class="subtle-button">Reset settings</button></div></div></details><button class="generate-btn" id="generate"><span class="generate-label">Generate images</span><span class="generate-arrow">↗</span></button><p class="api-note" id="api-note"></p></div>
+<div class="create-layout"><div class="create-main panel"><div class="field-head"><label for="scene">Scene description</label><span class="micro" id="counter">0 WORDS · 0 CHARACTERS</span></div><textarea id="scene" class="scene-input" maxlength="950" placeholder="Describe the subject, lighting, lens and atmosphere…"></textarea><div class="field-head exclude-head"><label for="exclude">Exclude from image <span class="optional">OPTIONAL</span></label></div><textarea id="exclude" class="exclude-input" placeholder="Optional: list details to leave out…"></textarea><div class="toolbar"><span class="micro tool-label">PROMPT TOOLS</span><button data-tool="dice">↻ <span>Dice</span></button><button data-tool="brain">✳ <span>Brainstorms</span></button><button data-tool="scratch">▤ <span>Scratch pad</span></button><button data-tool="prompt">⌘ <span>Prompt tools</span></button><span class="toolbar-spacer"></span><button data-tool="undo" aria-label="Undo">↶</button><button data-tool="redo" aria-label="Redo">↷</button></div><div class="select-grid"><div class="form-field"><label for="style">Image style</label><select id="style">${styles.map(s=>`<option>${esc(s)}</option>`).join('')}</select></div><div class="form-field"><label for="frame">Frame</label><select id="frame"><option>Portrait</option><option>Square</option><option>Landscape</option><option>Square HD</option></select></div><div class="form-field"><label for="batch">Batch size</label><select id="batch"><option>1</option><option>2</option><option>3</option><option>4</option></select></div></div><details class="advanced"><summary><span>Advanced render settings</span><span class="plus">＋</span></summary><div class="advanced-grid"><div class="form-field"><label for="seed">Seed <span class="optional">-1 = RANDOM</span></label><div class="inline-input"><input id="seed" type="number" value="-1"><button id="new-seed">New seed</button></div></div><div class="form-field guidance"><label for="guidance">Prompt guidance <span id="guidance-value">7.5</span></label><input id="guidance" type="range" min="1" max="15" step="0.5" value="7.5"></div><label class="check-row"><input id="remove-bg" type="checkbox"><span class="check-ui"></span> Remove background</label><div class="advanced-actions"><button id="random-mode" class="subtle-button">Random mode <span>◉</span></button><button id="reset-settings" class="subtle-button">Reset settings</button></div></div></details><button class="generate-btn" id="generate"><span class="generate-label">Generate images</span><span class="generate-arrow">↗</span></button><p class="api-note" id="api-note"></p></div>
 <aside class="create-side"><div class="side-note"><span class="side-note-mark">✳</span><span class="micro">A NOTE FROM THE STUDIO</span><p>There’s no wrong way into a scene. Begin with one detail you can almost feel.</p></div><div class="shortcut-card"><span class="micro">STUDIO SHORTCUT</span><p>Press <kbd>⌘</kbd> <kbd>↵</kbd> to create</p><span class="shortcut-foot">Your next idea is closer than you think.</span></div></aside></div></section>
 <section id="output" class="section output-section"><div class="wrap"><div class="section-heading"><div><span class="section-no">02 / OUTPUT</span><h2>In the making<span>.</span></h2></div><div class="status"><i></i><span id="render-status">Ready to create</span></div></div><div class="output-layout"><article class="featured-card"><div class="feature-image"><img src="/studio-sample.jpg" alt="A moody, rain-soaked city passage at night"><span class="image-corner">ASTITVA / 001</span><span class="image-caption">STUDIO SAMPLE / 001</span></div><div class="feature-details"><div><span class="micro">THE BLUE HOUR SERIES</span><h3>Night passage</h3><p>PORTRAIT <span>·</span> 01 IMAGE</p></div><button id="use-feature" class="outline-btn">Use this recipe <span>↗</span></button></div></article><div class="render-panel"><div class="render-empty" id="render-empty"><span class="empty-orbit"><i>✳</i></span><h3>Your next scene<br>starts here.</h3><p>Generated images will find their place in this space.</p><a href="#create">Create something <span>↗</span></a></div><div class="render-grid" id="render-grid"></div></div></div></div></section>
 <section id="recipes" class="section wrap recipe-section"><div class="section-heading recipe-heading"><div><span class="section-no">03 / EXPLORE</span><h2>Borrow a little magic<span>.</span></h2><p>Start with a scene, then make it your own.</p></div><button class="text-action" id="surprise">Surprise me <span>↗</span></button></div><div class="recipe-controls"><label class="searchbox"><span>⌕</span><input id="search" placeholder="Find recipes — Search scene, style, or technique" type="search"><kbd>⌘ K</kbd></label><select id="category"><option>All categories</option>${['Cinematic','Botanical','Landscape','Portrait','Illustration','Still life'].map(x=>`<option>${x}</option>`).join('')}</select><select id="sort"><option>Featured order</option><option>Title A–Z</option><option>Title Z–A</option></select><label class="favorite-filter"><input id="favorites-only" type="checkbox"><span class="check-ui"></span> Favorites only</label><button id="reset-filters" class="reset-btn">Reset filters</button></div><div id="recipe-grid" class="recipe-grid"></div><div class="pagination"><span id="page-info">Showing 1–4 of 24 recipes</span><div class="page-buttons"><button id="prev-page">← Previous</button><span id="page-number">01 / 06</span><button id="next-page">Next →</button></div><label>Per page <select id="per-page"><option>4</option><option>8</option><option>12</option><option>20</option></select></label></div></section>
@@ -103,7 +69,6 @@ const showToast = (message:string) => { const t=$('#toast'); t.textContent=messa
 const updateCount = () => { const value=promptInput.value.trim(); $('#counter').textContent=`${value ? value.split(/\s+/).length : 0} WORDS · ${promptInput.value.length} CHARACTERS` }
 const setPrompt = (value:string, record=true) => { promptInput.value=value; updateCount(); if(record){history=history.slice(0,historyIndex+1);history.push(value);historyIndex=history.length-1} }
 const moveHistory = (n:number) => { const next=historyIndex+n; if(next>=0&&next<history.length){historyIndex=next;promptInput.value=history[next];updateCount()} }
-const selected = (s:string) => s
 const loadPreset = () => { const q=new URLSearchParams(location.search); if(q.has('style')&&styles.includes(q.get('style')!)) $('#style').value=q.get('style')!; if(['Portrait','Square','Landscape','Square HD'].includes(q.get('frame')||'')) $('#frame').value=q.get('frame')!; if(['1','2','3','4'].includes(q.get('batch')||'')) $('#batch').value=q.get('batch')! }
 loadPreset(); updateCount()
 
@@ -112,15 +77,34 @@ const renderRecipes = () => { const list=filteredRecipes(), per=Number($('#per-p
 renderRecipes()
 
 const savedCount=()=>{document.querySelector('.saved-count')!.textContent=String(saved.length)}; savedCount()
+const syncSavedFromBackend = async () => {
+  const client = getClient()
+  if (!client) return
+  try {
+    const remote = await client.images(true)
+    const remoteItems = remote.map(img => ({
+      id: img.id,
+      title: img.prompt.trim().split(/[.!?]/)[0].slice(0, 42) || 'Untitled scene',
+      src: img.url,
+      prompt: img.prompt,
+      date: new Date(img.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+    }))
+    const localOnly = saved.filter(item => !item.id)
+    saved = [...remoteItems, ...localOnly]
+    localStorage.setItem('astitva-saved', JSON.stringify(saved))
+    savedCount()
+  } catch { /* keep cached local entries when backend is temporarily unreachable */ }
+}
+void syncSavedFromBackend()
 const openPanel=(kind:string) => { const root=$('#modal-root'); root.innerHTML=''; root.className='modal-root open'; const close=`<button class="modal-close" data-close aria-label="Close">×</button>`; let content='';
-if(kind==='saved'){ content=`<div class="drawer-head"><span class="section-no">YOUR COLLECTION</span><h2>Saved images<span>.</span></h2><p>A little archive of scenes you want to keep.</p></div><div class="saved-gallery">${saved.length?saved.map((item,i)=>`<article class="saved-item"><img src="${esc(item.src)}" alt="${esc(item.title)}"><div><span class="micro">SAVED / ${String(i+1).padStart(2,'0')}</span><h3>${esc(item.title)}</h3><p>${esc(item.date)}</p><button data-saved-prompt="${i}">Use prompt ↗</button><button data-delete-saved="${i}" class="delete-saved">Remove</button></div></article>`).join(''):`<div class="saved-empty"><span>♡</span><h3>Nothing saved just yet.</h3><p>Save a generated image and it’ll find a home here.</p></div>`}</div>` }
+if(kind==='saved'){ content=`<div class="drawer-head"><span class="section-no">YOUR COLLECTION</span><h2>Saved images<span>.</span></h2><p>A little archive of scenes you want to keep.</p></div><div class="saved-gallery">${saved.length?saved.map((item,i)=>`<article class="saved-item"><img src="${esc(item.src)}" alt="${esc(item.title)}" loading="lazy" decoding="async"><div><span class="micro">SAVED / ${String(i+1).padStart(2,'0')}</span><h3>${esc(item.title)}</h3><p>${esc(item.date)}</p><button data-saved-prompt="${i}">Use prompt ↗</button><button data-delete-saved="${i}" class="delete-saved">Remove</button></div></article>`).join(''):`<div class="saved-empty"><span>♡</span><h3>Nothing saved just yet.</h3><p>Save a generated image and it’ll find a home here.</p></div>`}</div>` }
 else if(kind==='workbench') content=`<div class="drawer-head"><span class="section-no">STUDIO / WORKBENCH</span><h2>Your workbench<span>.</span></h2><p>A place for the ideas between ideas.</p></div><div class="workbench-card"><label for="workbench-note">Untitled scratch pad</label><textarea id="workbench-note" placeholder="Jot down a scene, a fragment, a feeling…">${esc(localStorage.getItem('astitva-workbench')||'')}</textarea><span class="micro">SAVED AUTOMATICALLY IN THIS BROWSER</span></div><div class="drawer-actions"><button class="outline-btn" data-close>Close workbench</button><button class="pink-btn" id="send-note">Send note to scene ↗</button></div>`
 else if(kind==='tools') content=`<div class="drawer-head"><span class="section-no">STUDIO / PROMPT TOOLS</span><h2>Shape the words<span>.</span></h2><p>Small edits can change the whole light of a scene.</p></div><div class="tool-list"><button data-tool-action="focus"><span>01</span><b>Make it more cinematic</b><i>↗</i></button><button data-tool-action="sensory"><span>02</span><b>Add sensory details</b><i>↗</i></button><button data-tool-action="simplify"><span>03</span><b>Find the essential</b><i>↗</i></button><button data-tool-action="light"><span>04</span><b>Direct the light</b><i>↗</i></button></div><div class="drawer-actions"><button class="outline-btn" data-close>Close tools</button></div>`
 else { const origin = getApiOrigin(); content=`<div class="drawer-head"><span class="section-no">STUDIO / SENTINEL</span><h2>Keep the scene yours<span>.</span></h2><p>A gentle privacy check and backend connection control.</p></div><div class="sentinel-status"><span class="sentinel-orb">✓</span><div><span class="micro">${origin?'BACKEND CONNECTED':'LOCAL-FIRST MODE'}</span><h3>${origin?'Connected to your Astitva API.':'Your prompt stays in this browser.'}</h3><p>${origin?'Prompts are sent only to your configured HTTPS backend origin using an anonymous browser workspace token.':'Set your deployed backend URL below (or via VITE_API_ORIGIN) to render images remotely.'}</p></div></div><div class="workbench-card"><label for="api-origin-input">Backend API origin (no /api suffix)</label><input id="api-origin-input" type="url" placeholder="https://your-backend.vercel.app" value="${esc(origin)}"><span class="micro">STORED ONLY IN THIS BROWSER</span></div><div class="privacy-list"><p><span>✓</span> Presets contain settings only — never prompts.</p><p><span>✓</span> Favorites and saved images stay synced to your workspace.</p><p><span>✓</span> No provider or database keys are ever stored in this frontend.</p></div><div class="drawer-actions"><button class="outline-btn" id="clear-api-origin">Use local mode</button><button class="pink-btn" id="save-api-origin">Save backend URL ↗</button></div>` }
 root.innerHTML=`<button class="modal-scrim" data-close aria-label="Close panel"></button><aside class="drawer">${close}${content}</aside>`; requestAnimationFrame(()=>root.classList.add('visible')) }
 
 document.addEventListener('click', async (e)=>{ const target=e.target as HTMLElement; const button=target.closest('button') as HTMLButtonElement|null; if(!button)return;
-if(button.dataset.panel){openPanel(button.dataset.panel);return} if(button.hasAttribute('data-close')){$('#modal-root').className='modal-root';return}
+if(button.dataset.panel){if(button.dataset.panel==='saved'){openPanel('saved');void syncSavedFromBackend().then(()=>{if($('#modal-root').classList.contains('open'))openPanel('saved')})}else{openPanel(button.dataset.panel)}return} if(button.hasAttribute('data-close')){$('#modal-root').className='modal-root';return}
 if(button.dataset.favorite){const title=button.dataset.favorite; favorites.has(title)?favorites.delete(title):favorites.add(title);localStorage.setItem('astitva-favorites',JSON.stringify([...favorites]));renderRecipes();return}
 if(button.dataset.use||button.dataset.append){const recipe=recipes.find(r=>r.title===(button.dataset.use||button.dataset.append)); if(recipe){setPrompt(button.dataset.append&&promptInput.value.trim()?`${promptInput.value.trim()}\n\n${recipe.prompt}`:recipe.prompt); if(button.dataset.use)document.querySelector('#create')?.scrollIntoView({behavior:'smooth'});showToast(button.dataset.append?'Scene appended to your prompt':'Recipe loaded into the scene')}return}
 if(button.dataset.preview){const p=$(`[data-preview-text="${CSS.escape(button.dataset.preview)}"]`); p.hidden=!p.hidden;button.textContent=p.hidden?'Preview prompt':'Hide prompt';return}
@@ -134,11 +118,11 @@ if(button.id==='reset-filters'){$('#search').value='';$('#category').value='All 
 if(button.id==='new-seed'){$('#seed').value=String(Math.floor(Math.random()*999999999));return}
 if(button.id==='random-mode'){randomMode=!randomMode;button.classList.toggle('active',randomMode);button.innerHTML=`Random mode <span>${randomMode?'◉':'○'}</span>`;showToast(randomMode?'Random mode on':'Random mode off');return}
 if(button.id==='reset-settings'){$('#seed').value='-1';$('#guidance').value='7.5';$('#guidance-value').textContent='7.5';$('#remove-bg').checked=false;randomMode=false;$('#random-mode').classList.remove('active');$('#random-mode').innerHTML='Random mode <span>○</span>';$('#style').selectedIndex=0;$('#frame').value='Portrait';$('#batch').value='1';showToast('Render settings reset');return}
-if(button.id==='save-api-origin'){const val=$('#api-origin-input').value.trim().replace(/\/+$/,'').replace(/\/api$/,'');if(val&&!/^https?:\/\//i.test(val)){showToast('Enter a valid http(s) backend URL');return}if(val)localStorage.setItem(API_ORIGIN_KEY,val);else localStorage.removeItem(API_ORIGIN_KEY);updateApiNote();$('#modal-root').className='modal-root';showToast(val?'Backend URL saved':'Switched to local preview mode');return}
-if(button.id==='clear-api-origin'){localStorage.removeItem(API_ORIGIN_KEY);updateApiNote();$('#modal-root').className='modal-root';showToast('Switched to local preview mode');return}
+if(button.id==='save-api-origin'){const validated=validateApiOrigin($('#api-origin-input').value);if(validated===null){showToast('Use an https:// URL (or http://localhost for local testing)');return}localStorage.setItem(API_ORIGIN_KEY,validated||LOCAL_MODE_SENTINEL);updateApiNote();if(validated)void syncSavedFromBackend();$('#modal-root').className='modal-root';showToast(validated?'Backend URL saved':'Switched to local preview mode');return}
+if(button.id==='clear-api-origin'){localStorage.setItem(API_ORIGIN_KEY,LOCAL_MODE_SENTINEL);updateApiNote();$('#modal-root').className='modal-root';showToast('Switched to local preview mode');return}
 if(button.id==='generate'){if(!promptInput.value.trim()){showToast('Add a scene description first');promptInput.focus();return}generate();return}
-if(button.dataset.save){const idx=Number(button.dataset.save);const item=generated[idx];if(!item)return;saved.unshift({title:`${promptInput.value.trim().split(/[.!?]/)[0].slice(0,42)||'Untitled scene'}`,src:item.src,id:item.id,prompt:promptInput.value,date:new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})});localStorage.setItem('astitva-saved',JSON.stringify(saved));savedCount();const client=getClient();if(client&&item.id){client.save(item.id,true).catch(()=>undefined)}button.textContent='♥ Saved';button.disabled=true;showToast('Image saved to your collection');return}
-if(button.dataset.deleteSaved!==undefined){saved.splice(Number(button.dataset.deleteSaved),1);localStorage.setItem('astitva-saved',JSON.stringify(saved));savedCount();openPanel('saved');return}
+if(button.dataset.save){const idx=Number(button.dataset.save);const item=generated[idx];if(!item)return;const client=getClient();if(client&&item.id){try{await client.save(item.id,true)}catch(err){showToast(err instanceof Error?err.message:'Could not sync save to backend');return}}saved.unshift({title:`${promptInput.value.trim().split(/[.!?]/)[0].slice(0,42)||'Untitled scene'}`,src:item.src,id:item.id,prompt:promptInput.value,date:new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})});localStorage.setItem('astitva-saved',JSON.stringify(saved));savedCount();button.textContent='♥ Saved';button.disabled=true;showToast('Image saved to your collection');return}
+if(button.dataset.deleteSaved!==undefined){const idx=Number(button.dataset.deleteSaved);const item=saved[idx];if(!item)return;const client=getClient();if(client&&item.id){try{await client.save(item.id,false)}catch(err){showToast(err instanceof Error?err.message:'Could not remove save from backend');return}}saved.splice(idx,1);localStorage.setItem('astitva-saved',JSON.stringify(saved));savedCount();openPanel('saved');return}
 if(button.dataset.savedPrompt!==undefined){const item=saved[Number(button.dataset.savedPrompt)];if(item){setPrompt(item.prompt);$('#modal-root').className='modal-root';document.querySelector('#create')?.scrollIntoView({behavior:'smooth'});showToast('Saved prompt restored')}return}
 if(button.dataset.toolAction){const ops:Record<string,(s:string)=>string>={focus:s=>`${s}, cinematic composition, carefully framed, atmospheric depth, subtle film grain`,sensory:s=>`${s}, the scent of rain and warm stone, distant soft sounds, tactile details, intimate atmosphere`,simplify:s=>s.split(',').slice(0,3).join(',').trim(),light:s=>`${s}, sculpted chiaroscuro, soft directional key light, pools of shadow, delicate rim light`};setPrompt(ops[button.dataset.toolAction](promptInput.value||'A quiet scene after dark'));$('#modal-root').className='modal-root';showToast('Prompt updated — edit to make it yours');return}
 if(button.id==='send-note'){const note=$('#workbench-note').value;localStorage.setItem('astitva-workbench',note);setPrompt(promptInput.value?`${promptInput.value}\n${note}`:note);$('#modal-root').className='modal-root';showToast('Workbench note added to your scene');return}
@@ -154,14 +138,14 @@ async function generate(){
   const client=getClient()
   try{
     if(client){
-      const prompt=rawStyle&&rawStyle!=='No style'&&!promptInput.value.toLowerCase().includes(rawStyle.toLowerCase())?`${promptInput.value.trim()}, ${rawStyle} style`:promptInput.value.trim()
+      const prompt=buildPrompt(promptInput.value,rawStyle)
       const res=await client.generate({
         prompt,
         negativePrompt:$('#exclude').value.trim().slice(0,600),
         style:STYLE_MAP[rawStyle]||'Cinematic',
         frame:FRAME_MAP[rawFrame]||'4:5',
         batchSize:count,
-        seed:randomMode||!Number.isFinite(rawSeed)||rawSeed<0?null:Math.min(2147483647,Math.floor(rawSeed)),
+        seed:normalizeSeed(rawSeed,randomMode),
         guidance,
         removeBackground:$('#remove-bg').checked,
       },job=>{$('#render-status').textContent=job.status==='queued'?'Queued on worker…':'Rendering…'})
@@ -172,7 +156,7 @@ async function generate(){
       generated=Array.from({length:count},(_,i)=>({src:`/studio-sample.jpg?take=${i}`}))
       showToast('Local preview — connect your backend URL in Sentinel')
     }
-    $('#render-grid').innerHTML=generated.map((item,i)=>`<article class="generated-card"><img src="${esc(item.src)}" alt="Generated scene variation ${i+1}"><span class="generated-number">${String(i+1).padStart(2,'0')}</span><button data-save="${i}" class="save-image" aria-label="Save image">♡ <span>Save</span></button></article>`).join('')
+    $('#render-grid').innerHTML=generated.map((item,i)=>`<article class="generated-card"><img src="${esc(item.src)}" alt="Generated scene variation ${i+1}" loading="lazy" decoding="async"><span class="generated-number">${String(i+1).padStart(2,'0')}</span><button data-save="${i}" class="save-image" aria-label="Save image">♡ <span>Save</span></button></article>`).join('')
     $('#render-status').textContent='Complete'
   }catch(err){
     $('#render-empty').hidden=false
